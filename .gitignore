@@ -1,0 +1,7 @@
+/target/
+.env
+*.local.json
+captures/
+*.pcap
+*.pcapng
+*.log

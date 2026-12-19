@@ -1,0 +1,26 @@
+[package]
+name = "dahua-p2p-bridge"
+version = "0.1.0"
+edition = "2021"
+description = "TCP-over-Dahua-P2P (Easy4IP relay + PTCP) bridge: exposes device ports (e.g. RTSP 554) locally"
+license = "MIT"
+repository = "https://github.com/ducdt1298/dahua-p2p-bridge"
+readme = "README.md"
+keywords = ["dahua", "p2p", "rtsp", "home-assistant", "go2rtc"]
+categories = ["network-programming", "multimedia::video"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive", "env"] }
+rand = "0.8"
+sha1 = "0.10"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,21 @@
+streams:
+  # Main stream of one NVR channel, pulled through the bridge.
+  # go2rtc keeps a single upstream connection and fans it out to every viewer,
+  # and only connects while someone is watching.
+  camera1:
+    - rtsp://${DH_RTSP_USER}:${DH_RTSP_PASS}@dahua-bridge:8554/cam/realmonitor?channel=${DH_CHANNEL}&subtype=0
+  # Sub stream (low resolution / bitrate).
+  camera1_sub:
+    - rtsp://${DH_RTSP_USER}:${DH_RTSP_PASS}@dahua-bridge:8554/cam/realmonitor?channel=${DH_CHANNEL}&subtype=1
+  # H.264 transcode for players without H.265 support (uses CPU while watched).
+  camera1_h264:
+    - ffmpeg:camera1#video=h264
+
+rtsp:
+  listen: ":8554"
+
+webrtc:
+  listen: ":8555"
+
+log:
+  level: info

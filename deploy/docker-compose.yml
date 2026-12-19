@@ -1,0 +1,31 @@
+# Dahua P2P (Easy4IP) -> RTSP -> go2rtc -> Home Assistant
+# Usage: cp .env.example .env  (fill it in), then: docker compose up -d --build
+services:
+  dahua-bridge:
+    build: ..
+    image: dahua-p2p-bridge:latest
+    restart: unless-stopped
+    init: true
+    environment:
+      DH_SERIAL: ${DH_SERIAL:?set DH_SERIAL in .env}
+      DH_FORWARD: 0.0.0.0:8554:554
+      RUST_LOG: info
+    # Not published on the host: only go2rtc talks to it.
+    expose:
+      - "8554"
+
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    restart: unless-stopped
+    depends_on: [dahua-bridge]
+    environment:
+      DH_RTSP_USER: ${DH_RTSP_USER}
+      DH_RTSP_PASS: ${DH_RTSP_PASS}
+      DH_CHANNEL: ${DH_CHANNEL:-1}
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    ports:
+      - "1984:1984"        # web UI / API
+      - "8554:8554"        # RTSP restream (Home Assistant reads from here)
+      - "8555:8555/tcp"    # WebRTC
+      - "8555:8555/udp"
