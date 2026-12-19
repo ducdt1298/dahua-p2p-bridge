@@ -12,4 +12,9 @@ COPY --from=build /src/target/release/dahua-p2p-bridge /usr/local/bin/dahua-p2p-
 USER bridge
 ENV DH_FORWARD=0.0.0.0:8554:554 RUST_LOG=info
 EXPOSE 8554
+# Healthy while the P2P session is up. With these numbers a session has to stay down
+# for about 1.5 minutes before the container turns unhealthy; normal reconnects take
+# a few seconds. The bridge rewrites /tmp/dahua-p2p-bridge.health every 5 seconds.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["/usr/local/bin/dahua-p2p-bridge", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/dahua-p2p-bridge"]

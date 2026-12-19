@@ -4,11 +4,13 @@
 
 mod cloud;
 mod handshake;
+mod health;
 mod ptcp;
 mod session;
 
 use anyhow::{Context, Result};
 use clap::Parser;
+use health::Health;
 use session::{Cmd, Session};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -60,6 +62,11 @@ fn parse_forward(s: &str) -> Result<Forward> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // `dahua-p2p-bridge healthcheck`: used by the container HEALTHCHECK.
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        std::process::exit(health::check(&health::default_path()));
+    }
+
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -89,12 +96,20 @@ async fn main() -> Result<()> {
         ));
     }
 
-    supervisor(args, cmd_rx, up_tx).await;
+    let health = Health::new();
+    tokio::spawn(health::writer(health.clone(), health::default_path()));
+
+    supervisor(args, cmd_rx, up_tx, health).await;
     Ok(())
 }
 
 /// Keep a P2P session alive forever.
-async fn supervisor(args: Args, mut cmd_rx: mpsc::Receiver<Cmd>, up: watch::Sender<bool>) {
+async fn supervisor(
+    args: Args,
+    mut cmd_rx: mpsc::Receiver<Cmd>,
+    up: watch::Sender<bool>,
+    health: Health,
+) {
     let mut backoff = Duration::from_secs(1);
     loop {
         info!("connecting to device via Easy4IP relay");
@@ -103,19 +118,29 @@ async fn supervisor(args: Args, mut cmd_rx: mpsc::Receiver<Cmd>, up: watch::Send
             Ok(Ok(est)) => {
                 info!(took = ?started.elapsed(), "session up");
                 let _ = up.send(true);
+                health.set_up();
                 let session = Session::new(est, Duration::from_secs(args.dead_after));
                 let res = session.run(&mut cmd_rx).await;
                 let _ = up.send(false);
                 match res {
                     Ok(()) => return,
-                    Err(e) => warn!("session lost: {e:#}"),
+                    Err(e) => {
+                        warn!("session lost: {e:#}");
+                        health.set_down(&format!("session lost: {e:#}"));
+                    }
                 }
                 if started.elapsed() > Duration::from_secs(60) {
                     backoff = Duration::from_secs(1);
                 }
             }
-            Ok(Err(e)) => error!("handshake failed: {e:#}"),
-            Err(_) => error!("handshake timed out"),
+            Ok(Err(e)) => {
+                error!("handshake failed: {e:#}");
+                health.set_down(&format!("handshake failed: {e:#}"));
+            }
+            Err(_) => {
+                error!("handshake timed out");
+                health.set_down("handshake timed out");
+            }
         }
         // Drop commands that belonged to the dead session.
         while cmd_rx.try_recv().is_ok() {}

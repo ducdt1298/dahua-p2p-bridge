@@ -50,6 +50,8 @@ ordinary local TCP ports. Your RTSP URL becomes `rtsp://bridge:8554/…`.
 - **Many connections, one session.** Each TCP client gets its own channel inside
   the same P2P session, so the RTSP stream, the web UI and a second player can
   run side by side.
+- **Reports its health.** A Docker healthcheck says whether the P2P session is up, and why not
+  when it is down.
 - **Free when idle.** The bridge has no polling loop: it wakes only when a
   packet arrives or a timer is due. With go2rtc in front, the device sends no
   video unless someone is watching.
@@ -164,10 +166,22 @@ the first lost datagram.
 | `--cloud` / `DH_CLOUD` | `www.easy4ipcloud.com:8800` | P2P signalling server |
 | `--dead-after` / `DH_DEAD_AFTER` | `20` | Seconds without traffic before the session is rebuilt |
 | `--client-wait` / `DH_CLIENT_WAIT` | `30` | Seconds a new client waits for the session to come up |
+| `DH_HEALTH_FILE` | `<temp dir>/dahua-p2p-bridge.health` | Status file read by `dahua-p2p-bridge healthcheck` |
 | `RUST_LOG` | `info` | `info,dahua_p2p_bridge=debug` (or `trace`) for details |
 
 Every 60 s the log prints a `session stats` line. It counts retransmissions
 (`rexmit`), datagrams that arrived out of order (`ooo`) and duplicates (`dup`).
+
+**Healthcheck.** The image has a Docker `HEALTHCHECK`. The container is *healthy* while the
+P2P session is up, and turns *unhealthy* once the session has been down for about 1.5 minutes
+(three failed checks, 30 s apart). It is also unhealthy when the bridge stops updating its status
+file. You can run the check yourself; it prints the reason when the session is down:
+
+```bash
+docker exec dahua-p2p-bridge dahua-p2p-bridge healthcheck
+# healthy: P2P session up for 3605s
+# unhealthy: P2P session down for 95s: handshake failed: device offline: /probe/device/…: 404 Not Found
+```
 
 **Which channel can my account see?** An account may be allowed only some
 channels. Run [`tools/rtsp_scan.py`](tools/rtsp_scan.py) through a running
