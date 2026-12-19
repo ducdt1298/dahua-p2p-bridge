@@ -1,6 +1,6 @@
 [package]
 name = "dahua-p2p-bridge"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "TCP-over-Dahua-P2P (Easy4IP relay + PTCP) bridge: exposes device ports (e.g. RTSP 554) locally"
 license = "MIT"
