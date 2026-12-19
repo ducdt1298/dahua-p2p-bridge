@@ -1,0 +1,128 @@
+# Builds release binaries and the container image for a version tag.
+# - Push a tag (git tag -a v0.2.0 && git push origin v0.2.0): creates the GitHub release
+#   (generated notes, edit them afterwards) and attaches binaries + .sha256 files.
+# - Run manually with an existing tag to rebuild it: assets are replaced, notes kept.
+# Image: ghcr.io/<owner>/dahua-p2p-bridge:<version>, :<major>.<minor>, :latest
+# (linux/amd64 + linux/arm64), built from the same binaries as the release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, e.g. v0.1.1
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, ext: "" }
+          - { name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, ext: "" }
+          - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc, ext: ".exe" }
+          - { name: macos-aarch64, os: macos-latest, target: aarch64-apple-darwin, ext: "" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="dahua-p2p-bridge-${TAG#v}-${{ matrix.name }}${{ matrix.ext }}"
+          mkdir dist
+          cp "target/${{ matrix.target }}/release/dahua-p2p-bridge${{ matrix.ext }}" "dist/$out"
+          cd dist
+          if command -v sha256sum >/dev/null; then sha256sum "$out"; else shasum -a 256 "$out"; fi > "$out.sha256"
+          cat "$out.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release if needed, then attach the assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ls -la dist
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          gh release upload "$TAG" dist/* --clobber
+
+  image:
+    name: ghcr.io image
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # The workflow's own commit, for .github/docker/Dockerfile.release.
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: dist
+          merge-multiple: true
+      - name: Stage the binaries per Docker architecture
+        run: |
+          set -euo pipefail
+          v="${TAG#v}"
+          mkdir -p image/amd64 image/arm64
+          cp "dist/dahua-p2p-bridge-$v-linux-x86_64" image/amd64/dahua-p2p-bridge
+          cp "dist/dahua-p2p-bridge-$v-linux-aarch64" image/arm64/dahua-p2p-bridge
+          chmod 755 image/*/dahua-p2p-bridge
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: image
+          file: .github/docker/Dockerfile.release
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

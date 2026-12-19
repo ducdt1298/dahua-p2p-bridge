@@ -1,0 +1,13 @@
+# Release image: packages the binaries built by .github/workflows/release.yml.
+# The context holds <arch>/dahua-p2p-bridge for each target architecture.
+# Keep the runtime part in sync with the source-build Dockerfile at the repo root.
+FROM alpine:3
+ARG TARGETARCH
+RUN adduser -D -H -u 10001 bridge
+COPY ${TARGETARCH}/dahua-p2p-bridge /usr/local/bin/dahua-p2p-bridge
+USER bridge
+ENV DH_FORWARD=0.0.0.0:8554:554 RUST_LOG=info
+EXPOSE 8554
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["/usr/local/bin/dahua-p2p-bridge", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/dahua-p2p-bridge"]

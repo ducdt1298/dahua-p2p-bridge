@@ -4,6 +4,8 @@
 
 **Watch a Dahua NVR that you can only reach by its serial number, in Home Assistant, go2rtc, Frigate or VLC.**
 
+[![Latest release](https://img.shields.io/github/v/release/ducdt1298/dahua-p2p-bridge?label=release)](https://github.com/ducdt1298/dahua-p2p-bridge/releases/latest)
+[![CI](https://github.com/ducdt1298/dahua-p2p-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/ducdt1298/dahua-p2p-bridge/actions/workflows/ci.yml)
 ![Rust](https://img.shields.io/badge/Rust-2021-000000?logo=rust&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-image%20~5%20MB-2496ED?logo=docker&logoColor=white)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-via%20go2rtc-41BDF5?logo=homeassistant&logoColor=white)
@@ -129,11 +131,40 @@ image empty.
 </details>
 
 <details>
-<summary><b>Binary, no Docker</b></summary>
+<summary><b>Prebuilt image from ghcr.io (no build)</b></summary>
+
+Each release is also published as a container image for `linux/amd64` and `linux/arm64`, so
+it runs on a Raspberry Pi 4/5 too. Tags: `latest`, `<major>.<minor>` and the exact version, for
+example `0.1.1`.
 
 ```bash
-cargo build --release
-DH_SERIAL=<serial> ./target/release/dahua-p2p-bridge --forward 127.0.0.1:8554:554
+docker run -d --name dahua-p2p-bridge --restart unless-stopped --init \
+  -e DH_SERIAL=<serial> -p 127.0.0.1:8554:8554 \
+  ghcr.io/ducdt1298/dahua-p2p-bridge:latest
+```
+
+In Compose, replace `build: .` (and `pull_policy: build`) with
+`image: ghcr.io/ducdt1298/dahua-p2p-bridge:latest`.
+
+</details>
+
+<details>
+<summary><b>Binary, no Docker</b></summary>
+
+Download the binary for your platform from the
+[Releases](https://github.com/ducdt1298/dahua-p2p-bridge/releases/latest) page. Each file has a
+`.sha256` next to it, and the builds are not code-signed.
+
+| File | Platform |
+|---|---|
+| `dahua-p2p-bridge-<version>-linux-x86_64` | Linux x86-64, statically linked, any distribution |
+| `dahua-p2p-bridge-<version>-linux-aarch64` | Linux ARM64 (Raspberry Pi 4/5, ARM servers), statically linked |
+| `dahua-p2p-bridge-<version>-windows-x86_64.exe` | Windows 10/11 x64 |
+| `dahua-p2p-bridge-<version>-macos-aarch64` | macOS on Apple silicon |
+
+```bash
+chmod +x dahua-p2p-bridge-*-linux-x86_64
+DH_SERIAL=<serial> ./dahua-p2p-bridge-*-linux-x86_64 --forward 127.0.0.1:8554:554
 ffplay -rtsp_transport tcp "rtsp://user:pass@127.0.0.1:8554/cam/realmonitor?channel=1&subtype=0"
 ```
 
@@ -213,12 +244,19 @@ cargo build --release              # → target/release/dahua-p2p-bridge
 docker build -t dahua-p2p-bridge . # → ~5 MB Alpine image
 ```
 
+**CI and releases** run on GitHub Actions:
+- `ci.yml`: every push and pull request runs `cargo fmt --check`, clippy with `-D warnings`
+  and the tests, and checks that the Dockerfile builds.
+- `release.yml`: pushing a tag `v*` builds the four binaries above, creates the GitHub release
+  with the binaries and their `.sha256` attached, and pushes the multi-arch image to `ghcr.io`.
+  Run it manually with an existing tag to rebuild that release.
+
 | Layer | Choice |
 |---|---|
 | Language | Rust 2021 |
 | Async runtime | Tokio |
 | Transport | UDP: Easy4IP text signalling, then PTCP |
-| Container | Static musl build on Alpine, runs as a non-root user |
+| Container | Static musl build on Alpine, runs as a non-root user. Release images: `linux/amd64`, `linux/arm64` on `ghcr.io` |
 | Restreaming | go2rtc (separate container) |
 
 ## Documentation
