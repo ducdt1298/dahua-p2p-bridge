@@ -111,7 +111,9 @@ pub fn evaluate(content: &str, now: u64) -> Result<String, String> {
     };
     let age = now.saturating_sub(written);
     if age > STALE_AFTER_SECS {
-        return Err(format!("health file not updated for {age}s (bridge stopped or hung)"));
+        return Err(format!(
+            "health file not updated for {age}s (bridge stopped or hung)"
+        ));
     }
     let for_secs = now.saturating_sub(since);
     match state {
@@ -149,7 +151,10 @@ mod tests {
             Ok("P2P session up for 105s".into())
         );
         let down = evaluate("down 1000 990 handshake failed: device offline\n", 1002).unwrap_err();
-        assert!(down.contains("down for 12s") && down.contains("device offline"), "{down}");
+        assert!(
+            down.contains("down for 12s") && down.contains("device offline"),
+            "{down}"
+        );
         let stale = evaluate("up 1000 900 \n", 1031).unwrap_err();
         assert!(stale.contains("not updated for 31s"), "{stale}");
         assert!(evaluate("garbage", 1000).is_err());
@@ -159,7 +164,9 @@ mod tests {
     fn render_roundtrip() {
         let h = Health::new();
         h.set_down("handshake failed:\n  timeout");
-        assert!(evaluate(&h.render(now()), now()).unwrap_err().ends_with("handshake failed: timeout"));
+        assert!(evaluate(&h.render(now()), now())
+            .unwrap_err()
+            .ends_with("handshake failed: timeout"));
         h.set_up();
         assert!(evaluate(&h.render(now()), now()).is_ok());
     }

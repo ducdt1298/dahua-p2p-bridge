@@ -6,7 +6,7 @@
 //! * `seq`  — byte offset of `body` in the sender's stream (the 4-byte Sync counts).
 //! * `ack`  — next byte expected from the peer (cumulative).
 //! * `pid`  — `0x0002FFFF` on Sync; otherwise low 16 bits look like a receive
-//!            window (`0xFFFF` minus unread bytes on the device side).
+//!   window (`0xFFFF` minus unread bytes on the device side).
 //! * `lmid` — sender's own id/timestamp; `rmid` echoes the peer's last `lmid`.
 //!
 //! An empty body is a pure ACK and occupies no sequence space.
@@ -58,11 +58,20 @@ pub enum Body<'a> {
     Empty,
     Sync,
     /// 0x10: tunneled TCP data for a realm (connection id).
-    Payload { realm: u32, data: &'a [u8] },
+    Payload {
+        realm: u32,
+        data: &'a [u8],
+    },
     /// 0x11: open a connection to `port` on the device.
-    Bind { realm: u32, port: u32 },
+    Bind {
+        realm: u32,
+        port: u32,
+    },
     /// 0x12: connection status, e.g. `CONN` / `DISC`.
-    Status { realm: u32, status: &'a [u8] },
+    Status {
+        realm: u32,
+        status: &'a [u8],
+    },
     /// 0x13: keep-alive.
     Heartbeat,
     /// Anything else (handshake commands 0x17..0x1b etc).
@@ -181,7 +190,10 @@ mod tests {
         );
         assert_eq!(
             parse_body(&bind(7, 554)),
-            Body::Bind { realm: 7, port: 554 }
+            Body::Bind {
+                realm: 7,
+                port: 554
+            }
         );
         assert_eq!(
             parse_body(&status(9, b"CONN")),

@@ -35,8 +35,13 @@ pub enum Cmd {
         to_client: mpsc::Sender<Vec<u8>>,
         opened: oneshot::Sender<()>,
     },
-    Data { realm: u32, data: Vec<u8> },
-    Close { realm: u32 },
+    Data {
+        realm: u32,
+        data: Vec<u8>,
+    },
+    Close {
+        realm: u32,
+    },
 }
 
 struct Realm {
@@ -167,7 +172,9 @@ impl Session {
             rmid: self.rmid,
         };
         trace!(?h, len = body.len(), ">>>");
-        self.sock.send_to(&ptcp::encode(&h, body), self.peer).await?;
+        self.sock
+            .send_to(&ptcp::encode(&h, body), self.peer)
+            .await?;
         self.stats.tx_pkts += 1;
         Ok(())
     }
@@ -336,11 +343,17 @@ impl Session {
         match ptcp::parse_body(body) {
             Body::Payload { realm, data } => {
                 let Some(r) = self.realms.get(&realm) else {
-                    trace!(realm = format_args!("{realm:08x}"), "data for unknown realm");
+                    trace!(
+                        realm = format_args!("{realm:08x}"),
+                        "data for unknown realm"
+                    );
                     return;
                 };
                 if r.to_client.try_send(data.to_vec()).is_err() {
-                    warn!(realm = format_args!("{realm:08x}"), "client too slow or gone, closing");
+                    warn!(
+                        realm = format_args!("{realm:08x}"),
+                        "client too slow or gone, closing"
+                    );
                     self.realms.remove(&realm);
                     self.enqueue(ptcp::status(realm, b"DISC"));
                 }
@@ -350,15 +363,14 @@ impl Session {
                 debug!(realm = format_args!("{realm:08x}"), status = %s, "status");
                 match status {
                     b"CONN" => {
-                        if let Some(tx) = self.realms.get_mut(&realm).and_then(|r| r.opened.take()) {
+                        if let Some(tx) = self.realms.get_mut(&realm).and_then(|r| r.opened.take())
+                        {
                             let _ = tx.send(());
                         }
                     }
-                    b"DISC" => {
-                        if self.realms.remove(&realm).is_some() {
-                            // Device closed it: confirm.
-                            self.enqueue(ptcp::status(realm, b"DISC"));
-                        }
+                    b"DISC" if self.realms.remove(&realm).is_some() => {
+                        // Device closed it: confirm.
+                        self.enqueue(ptcp::status(realm, b"DISC"));
                     }
                     _ => {}
                 }

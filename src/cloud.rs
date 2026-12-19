@@ -134,12 +134,22 @@ impl Signal {
 
     /// Read the next signalling response coming from `from`, skipping provisional
     /// (1xx) answers when `final_only` is set.
-    pub async fn read(&self, from: SocketAddr, wait: Duration, final_only: bool) -> Result<Response> {
+    pub async fn read(
+        &self,
+        from: SocketAddr,
+        wait: Duration,
+        final_only: bool,
+    ) -> Result<Response> {
         self.read_any(&[from], wait, final_only).await
     }
 
     /// Like `read`, accepting an answer from any of `from`.
-    pub async fn read_any(&self, from: &[SocketAddr], wait: Duration, final_only: bool) -> Result<Response> {
+    pub async fn read_any(
+        &self,
+        from: &[SocketAddr],
+        wait: Duration,
+        final_only: bool,
+    ) -> Result<Response> {
         let deadline = Instant::now() + wait;
         let mut buf = vec![0u8; 8192];
         loop {
@@ -167,9 +177,18 @@ impl Signal {
     }
 
     /// Send and wait for a final 2xx answer.
-    pub async fn call(&mut self, to: SocketAddr, path: &str, body: Option<&str>, wait: Duration) -> Result<Response> {
+    pub async fn call(
+        &mut self,
+        to: SocketAddr,
+        path: &str,
+        body: Option<&str>,
+        wait: Duration,
+    ) -> Result<Response> {
         self.send(to, path, body).await?;
-        let res = self.read(to, wait, true).await.with_context(|| format!("{path}"))?;
+        let res = self
+            .read(to, wait, true)
+            .await
+            .with_context(|| path.to_string())?;
         if res.code >= 300 {
             bail!("{path}: {} {}", res.code, res.status);
         }

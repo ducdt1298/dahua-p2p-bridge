@@ -26,7 +26,12 @@ struct Args {
     serial: String,
 
     /// Forwards as [bind_addr:]local_port:device_port, comma separated.
-    #[arg(long, env = "DH_FORWARD", default_value = "0.0.0.0:8554:554", value_delimiter = ',')]
+    #[arg(
+        long,
+        env = "DH_FORWARD",
+        default_value = "0.0.0.0:8554:554",
+        value_delimiter = ','
+    )]
     forward: Vec<String>,
 
     /// P2P cloud signalling server.
@@ -69,8 +74,7 @@ async fn main() -> Result<()> {
 
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
     let args = Args::parse();
@@ -114,7 +118,12 @@ async fn supervisor(
     loop {
         info!("connecting to device via Easy4IP relay");
         let started = std::time::Instant::now();
-        match tokio::time::timeout(Duration::from_secs(45), handshake::relay(&args.cloud, &args.serial)).await {
+        match tokio::time::timeout(
+            Duration::from_secs(45),
+            handshake::relay(&args.cloud, &args.serial),
+        )
+        .await
+        {
             Ok(Ok(est)) => {
                 info!(took = ?started.elapsed(), "session up");
                 let _ = up.send(true);

@@ -45,7 +45,11 @@ pub async fn relay(cloud: &str, serial: &str) -> Result<Established> {
         .await
         .context("device not registered/online on this cloud")?;
     let p2psrv = parse_addr(&res.need_tag("US")?)?;
-    let relay = parse_addr(&a.call(main, "/online/relay", None, STEP).await?.need_tag("Address")?)?;
+    let relay = parse_addr(
+        &a.call(main, "/online/relay", None, STEP)
+            .await?
+            .need_tag("Address")?,
+    )?;
     debug!(%p2psrv, %relay, "servers");
 
     b.call(p2psrv, &format!("/probe/device/{serial}"), None, STEP)
@@ -53,14 +57,22 @@ pub async fn relay(cloud: &str, serial: &str) -> Result<Established> {
         .context("device offline")?;
 
     let cid: [u8; 8] = rand::random();
-    let identify = cid.iter().map(|x| format!("{x:x}")).collect::<Vec<_>>().join(" ");
+    let identify = cid
+        .iter()
+        .map(|x| format!("{x:x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
     let p2p_body = format!(
         "<body><Identify>{identify}</Identify><IpEncrpt>true</IpEncrpt>\
          <LocalAddr>127.0.0.1:{}</LocalAddr><version>5.0.0</version></body>",
         a.local_port()
     );
-    a.send(main, &format!("/device/{serial}/p2p-channel"), Some(&p2p_body))
-        .await?;
+    a.send(
+        main,
+        &format!("/device/{serial}/p2p-channel"),
+        Some(&p2p_body),
+    )
+    .await?;
 
     let res = b.call(relay, "/relay/agent", None, STEP).await?;
     let token = res.need_tag("Token")?;
@@ -73,7 +85,10 @@ pub async fn relay(cloud: &str, serial: &str) -> Result<Established> {
     )
     .await?;
 
-    let res = a.read(main, Duration::from_secs(10), true).await.context("p2p-channel")?;
+    let res = a
+        .read(main, Duration::from_secs(10), true)
+        .await
+        .context("p2p-channel")?;
     if res.code == 403 {
         bail!("device requires P2P authentication (403); not implemented yet");
     }
