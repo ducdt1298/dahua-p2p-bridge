@@ -67,6 +67,9 @@ async fn main() -> Result<()> {
         )
         .init();
     let args = Args::parse();
+    if args.serial.trim().is_empty() {
+        anyhow::bail!("DH_SERIAL / --serial is empty");
+    }
 
     let (cmd_tx, cmd_rx) = mpsc::channel::<Cmd>(4096);
     let (up_tx, up_rx) = watch::channel(false);

@@ -107,6 +107,26 @@ card and point it at go2rtc.
 </details>
 
 <details>
+<summary><b>Bridge only, with Home Assistant's built-in go2rtc</b></summary>
+
+Home Assistant already ships with go2rtc for WebRTC playback. When Home Assistant runs on the same
+host with `network_mode: host`, you only need the bridge:
+
+```bash
+git clone https://github.com/ducdt1298/dahua-p2p-bridge.git
+cd dahua-p2p-bridge
+cp .env.example .env      # set DH_SERIAL
+docker compose up -d --build
+```
+
+The RTSP port is published on `127.0.0.1:8554` only. In Home Assistant, add **Generic Camera**
+with stream source `rtsp://127.0.0.1:8554/cam/realmonitor?channel=<n>&subtype=0`, the
+device's user name and password, Digest authentication and RTSP transport TCP. Leave the still
+image empty.
+
+</details>
+
+<details>
 <summary><b>Binary, no Docker</b></summary>
 
 ```bash
@@ -192,6 +212,7 @@ docker build -t dahua-p2p-bridge . # → ~5 MB Alpine image
 | Document | Contents |
 |---|---|
 | [docs/protocol.md](docs/protocol.md) | Easy4IP signalling, the relay handshake, the PTCP wire format and its reliability rules |
+| [docker-compose.yml](docker-compose.yml) | Bridge only, published on `127.0.0.1:8554`, for Home Assistant's built-in go2rtc |
 | [deploy/](deploy/) | Docker Compose with go2rtc, and an example `.env` |
 | [tools/rtsp_scan.py](tools/rtsp_scan.py) | Lists the channels an account may view |
 
