@@ -3,16 +3,18 @@
 # Assistant with network_mode: host) can reach it. For go2rtc in a container, see deploy/.
 #
 #   cp .env.example .env   # set DH_SERIAL
-#   docker compose up -d --build
+#   docker compose up -d
 #   rtsp://<user>:<pass>@127.0.0.1:8554/cam/realmonitor?channel=1&subtype=0
 name: dahua-p2p-bridge
 
 services:
   dahua-p2p-bridge:
-    build: .
-    image: dahua-p2p-bridge:latest
-    # Built from this checkout, never pulled.
-    pull_policy: build
+    # Released image, built and published by .github/workflows/release.yml for
+    # linux/amd64 and linux/arm64. Pin a version in .env (DH_VERSION=0.1.1) to
+    # decide upgrades yourself. To run your own code instead:
+    #   docker build -t dahua-p2p-bridge:dev . && DH_VERSION=dev docker compose up -d
+    # with DH_IMAGE=dahua-p2p-bridge in .env.
+    image: ${DH_IMAGE:-ghcr.io/ducdt1298/dahua-p2p-bridge}:${DH_VERSION:-latest}
     container_name: dahua-p2p-bridge
     restart: unless-stopped
     init: true
@@ -25,7 +27,7 @@ services:
     ports:
       - "${DH_BIND:-127.0.0.1}:${DH_PORT:-8554}:8554"
     labels:
-      # Locally built image: there is no registry to check for updates.
+      # Upgrades are a deliberate change of DH_VERSION, not an automatic pull.
       com.getarcaneapp.arcane.update-check: "false"
     logging:
       driver: json-file

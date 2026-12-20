@@ -1,9 +1,10 @@
 # Dahua P2P (Easy4IP) -> RTSP -> go2rtc -> Home Assistant
-# Usage: cp .env.example .env  (fill it in), then: docker compose up -d --build
+# Usage: cp .env.example .env  (fill it in), then: docker compose up -d
 services:
   dahua-bridge:
-    build: ..
-    image: dahua-p2p-bridge:latest
+    # Released image; set DH_VERSION in .env to pin one. See ../docker-compose.yml
+    # for how to run your own build instead.
+    image: ${DH_IMAGE:-ghcr.io/ducdt1298/dahua-p2p-bridge}:${DH_VERSION:-latest}
     restart: unless-stopped
     init: true
     environment:

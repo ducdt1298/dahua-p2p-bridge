@@ -74,9 +74,12 @@ ordinary local TCP ports. Your RTSP URL becomes `rtsp://bridge:8554/…`.
 git clone https://github.com/ducdt1298/dahua-p2p-bridge.git
 cd dahua-p2p-bridge/deploy
 cp .env.example .env      # set DH_SERIAL, DH_RTSP_USER, DH_RTSP_PASS, DH_CHANNEL
-docker compose up -d --build
+docker compose up -d
 docker compose logs -f dahua-bridge   # wait for "session up"
 ```
+
+This pulls the released image (about 5 MB) rather than building; set `DH_VERSION` in `.env`
+to pin a version instead of following `latest`.
 
 Open `http://<host>:1984` (go2rtc) and click `camera1`.
 
@@ -120,7 +123,7 @@ host with `network_mode: host`, you only need the bridge:
 git clone https://github.com/ducdt1298/dahua-p2p-bridge.git
 cd dahua-p2p-bridge
 cp .env.example .env      # set DH_SERIAL
-docker compose up -d --build
+docker compose up -d
 ```
 
 The RTSP port is published on `127.0.0.1:8554` only. In Home Assistant, add **Generic Camera**
@@ -143,8 +146,8 @@ docker run -d --name dahua-p2p-bridge --restart unless-stopped --init \
   ghcr.io/ducdt1298/dahua-p2p-bridge:latest
 ```
 
-In Compose, replace `build: .` (and `pull_policy: build`) with
-`image: ghcr.io/ducdt1298/dahua-p2p-bridge:latest`.
+Both Compose files already use this image, so there is nothing to change: set `DH_VERSION` in
+`.env` to pin a version, or leave it unset to follow `latest`.
 
 </details>
 
@@ -240,9 +243,12 @@ python tools/rtsp_scan.py 8554 creds.local.json 1 16
 git clone https://github.com/ducdt1298/dahua-p2p-bridge.git
 cd dahua-p2p-bridge
 cargo test
-cargo build --release              # → target/release/dahua-p2p-bridge
-docker build -t dahua-p2p-bridge . # → ~5 MB Alpine image
+cargo build --release                  # → target/release/dahua-p2p-bridge
+docker build -t dahua-p2p-bridge:dev . # → ~5 MB Alpine image
 ```
+
+To run that image from Compose instead of the released one, put
+`DH_IMAGE=dahua-p2p-bridge` and `DH_VERSION=dev` in `.env`.
 
 **CI and releases** run on GitHub Actions:
 - `ci.yml`: every push and pull request runs `cargo fmt --check`, clippy with `-D warnings`
